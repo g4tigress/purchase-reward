@@ -18,13 +18,14 @@ contract MyContract {
     address private owner;
     /*uint public rewardPerPurchase = 10;*/
 
-    uint256 public fullPriceMinimum = 3000;
-    uint256 public discountedMinimum = 6000;
+    uint public fullPriceMinimum = 3000;
+    uint public discountedMinimum = 6000;
 
-    uint256 public fullPriceReward = 10;
-    uint256 public discountedPriceReward = 5;
+    uint public fullPriceReward = 10;
+    uint public discountedPriceReward = 5;
 
-    uint256 public nextProductId = 1;
+    uint public nextProductId = 1;
+    uint public nextPurchaseId = 1;
 
     enum ProductList {
         Clothes,
@@ -35,26 +36,27 @@ contract MyContract {
 
     struct Product {
         string name;
-        uint256 id;
-        uint256 price;
-        uint256 stock;
+        uint id;
+        uint price;
+        uint stock;
         bool isOnDiscount;
         ProductList category;
     }
 
     struct Purchase {
-        uint256 productId;
+        uint productId;
         address customer;
-        uint256 timeOfPurchase;
-        uint256 totalAmountSpent;
+        uint quantity;
+        uint timeOfPurchase;
+        uint totalAmountSpent;
         bool qualifiedForReward;
     }
 
     struct RewardRequest {
         address customer;
-        uint256 productId;
-        uint256 quantity;
-        uint256 totalAmountSpent;
+        uint productId;
+        uint quantity;
+        uint totalAmountSpent;
     }
 
     /* addProduct()
@@ -63,11 +65,15 @@ contract MyContract {
     updateName() (optional)
     toggleDiscount() */
 
-    mapping(uint256 => Product) public products;
+    mapping(uint => Product) public products;
+    mapping(uint => Purchase) public purchases;
     mapping(address => RewardRequest) public rewardRequests;
 
     event successfulPurchase(
-        address customer, uint256 idOfItemsBought, uint256 totalAmountSpent, uint256 cashbackEarned
+        address customer,
+        uint idOfItemsBought,
+        uint totalAmountSpent,
+        uint cashbackEarned
     );
 
     constructor() {
@@ -79,11 +85,15 @@ contract MyContract {
         _;
     }
 
-    function addProduct(string memory name, uint256 price, uint256 stock, bool isOnDiscount, ProductList category)
-        public
-        onlyOwner
-    {
-        //only the owner can call this functions
+    // adding functions that allow the owner to manage the products. (addProduct, updatePrice, updateStock, updateDiscount)
+    function addProduct(
+        string memory name,
+        uint price,
+        uint stock,
+        bool isOnDiscount,
+        ProductList category
+    ) public onlyOwner {
+        //only the owner can call these functions
         Product memory newProduct; //create a temporary product
         newProduct.name = name; // copy function parameter into the struct
         newProduct.id = nextProductId; //product id
@@ -96,5 +106,57 @@ contract MyContract {
         nextProductId++; //increase the next productid by 1
     }
 
-    function updatePrice(uint256 productId, uint256 newPrice) public onlyOwner {}
+    function updatePrice(
+        uint productId,
+        uint newPrice
+    ) public onlyOwner {
+        Product storage product = products[productId];
+        require (product.id != 0, "product does not exist");
+        product.price = newPrice;
 }
+
+    function updateStock (
+        uint productId,
+        uint newStock
+    ) public onlyOwner {
+        Product storage product = products[productId];
+        require (product.id != 0, "product does not exist");
+        product.stock = newStock;
+    }
+
+    function updateDiscount (
+        uint productId,
+        bool isOnDiscount
+    ) public onlyOwner {
+        Product storage product = products[productId];
+        require (product.id != 0, "product does not exist");
+        product.isOnDiscount = isOnDiscount;
+    }
+
+    function buyProduct (
+        uint productId,
+        uint productQuantity
+    ) public {
+        Product storage product = products[productId];
+        require (product.id != 0, "product does not exist");
+        require (productQuantity > 0, "quantity must be greater zero");
+        require (product.stock >= productQuantity, "insufficient stock");
+        product.stock -= productQuantity;
+        Purchase memory newPurchase;
+        newPurchase.productId = productId;
+        newPurchase.customer = msg.sender;
+        newPurchase.quantity = productQuantity;
+        newPurchase.timeOfPurchase = block.timestamp;
+        newPurchase.totalAmountSpent = product.price * productQuantity;
+        newPurchase.qualifiedForReward = false;
+
+        purchases[nextPurchaseId] = newPurchase;
+        nextPurchaseId ++;
+    }
+        /*if (product.stock < productQuantity) {
+            revert InsufficientStock(product.stock);
+            }*/
+
+
+
+    }
