@@ -1,7 +1,7 @@
 //SPDX-License-Identifier: MIT
 pragma solidity ^0.8.19;
 
-contract MyContract {
+contract PurchaseReward {
     /*
     Contract name
     State variable
@@ -26,6 +26,7 @@ contract MyContract {
 
     uint public nextProductId = 1;
     uint public nextPurchaseId = 1;
+    uint public nextRewardId = 1;
 
     enum ProductList {
         Clothes,
@@ -53,10 +54,14 @@ contract MyContract {
     }
 
     struct RewardRequest {
+        uint rewardId;
         address customer;
-        uint productId;
-        uint quantity;
+        uint purchaseId;
         uint totalAmountSpent;
+        uint cashBackAmount;
+        bool approved;
+        bool claimed;
+
     }
 
     /* addProduct()
@@ -67,21 +72,27 @@ contract MyContract {
 
     mapping(uint => Product) public products;
     mapping(uint => Purchase) public purchases;
-    mapping(address => RewardRequest) public rewardRequests;
+    mapping(address => RewardRequest[]) public rewardRequests;
 
-    event successfulPurchase(
+    /*event successfulPurchase(
         address customer,
-        uint idOfItemsBought,
+        uint producId,
         uint totalAmountSpent,
         uint cashbackEarned
-    );
+    );*/
+
+    event ProductAdded(string name, uint price, uint productId, bool isOnDiscount);
+    event ProductPurchased(string name, uint productId, uint quantity, bool isOnDiscount);
+    event ProductPriceUpdated(string name, uint productId, uint oldPrice, uint newPrice);
+    event ProductOutOfStock(string name, uint productId);
+    event ProductDiscountUpdated(string name, uint productId, bool isOnDiscount);
 
     constructor() {
-        owner == msg.sender;
+        owner = msg.sender;
     }
 
     modifier onlyOwner() {
-        require(msg.sender == owner);
+        require(msg.sender == owner, "only the owner can call this function");
         _;
     }
 
@@ -103,6 +114,13 @@ contract MyContract {
         newProduct.category = category;
 
         products[nextProductId] = newProduct; //permanently save the product in mapping
+        emit ProductAdded(
+            newProduct.name,
+            newProduct.price,
+            newProduct.id,
+            newProduct.isOnDiscount
+        );
+
         nextProductId++; //increase the next productid by 1
     }
 
@@ -112,7 +130,14 @@ contract MyContract {
     ) public onlyOwner {
         Product storage product = products[productId];
         require (product.id != 0, "product does not exist");
-        product.price = newPrice;
+        uint oldPrice = product.price;
+           product.price = newPrice;
+
+    emit ProductPriceUpdated(
+            product.name,
+            product.id,
+            oldPrice,
+            newPrice);
 }
 
     function updateStock (
@@ -122,8 +147,12 @@ contract MyContract {
         Product storage product = products[productId];
         require (product.id != 0, "product does not exist");
         product.stock = newStock;
-    }
-
+        if (product.stock == 0) {
+        emit ProductOutOfStock(
+            product.name,
+            product.id);
+        }
+}
     function updateDiscount (
         uint productId,
         bool isOnDiscount
@@ -139,9 +168,15 @@ contract MyContract {
     ) public {
         Product storage product = products[productId];
         require (product.id != 0, "product does not exist");
-        require (productQuantity > 0, "quantity must be greater zero");
+        require (productQuantity > 0, "quantity must be greater than zero");
         require (product.stock >= productQuantity, "insufficient stock");
         product.stock -= productQuantity;
+        if (product.stock == 0) {
+            emit ProductOutOfStock(
+                product.name,
+                product.id
+            );
+        }
         Purchase memory newPurchase;
         newPurchase.productId = productId;
         newPurchase.customer = msg.sender;
@@ -151,12 +186,15 @@ contract MyContract {
         newPurchase.qualifiedForReward = false;
 
         purchases[nextPurchaseId] = newPurchase;
+        emit ProductPurchased(
+            product.name,
+            product.id,
+            productQuantity,
+            product.isOnDiscount
+        );
         nextPurchaseId ++;
     }
         /*if (product.stock < productQuantity) {
             revert InsufficientStock(product.stock);
             }*/
-
-
-
     }
