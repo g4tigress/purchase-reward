@@ -18,15 +18,15 @@ contract PurchaseReward {
     address private owner;
     /*uint public rewardPerPurchase = 10;*/
 
-    uint public fullPriceMinimum = 3000;
-    uint public discountedMinimum = 6000;
+    uint256 public fullPriceMinimum = 3000;
+    uint256 public discountedMinimum = 6000;
 
-    uint public fullPriceReward = 10;
-    uint public discountedPriceReward = 5;
+    uint256 public fullPriceReward = 10;
+    uint256 public discountedPriceReward = 5;
 
-    uint public nextProductId = 1;
-    uint public nextPurchaseId = 1;
-    uint public nextRewardId = 1;
+    uint256 public nextProductId = 1;
+    uint256 public nextPurchaseId = 1;
+    uint256 public nextRewardId = 1;
 
     enum ProductList {
         Clothes,
@@ -37,31 +37,30 @@ contract PurchaseReward {
 
     struct Product {
         string name;
-        uint id;
-        uint price;
-        uint stock;
+        uint256 id;
+        uint256 price;
+        uint256 stock;
         bool isOnDiscount;
         ProductList category;
     }
 
     struct Purchase {
-        uint productId;
+        uint256 productId;
         address customer;
-        uint quantity;
-        uint timeOfPurchase;
-        uint totalAmountSpent;
+        uint256 quantity;
+        uint256 timeOfPurchase;
+        uint256 totalAmountSpent;
         bool qualifiedForReward;
     }
 
     struct RewardRequest {
-        uint rewardId;
+        uint256 rewardId;
         address customer;
-        uint purchaseId;
-        uint totalAmountSpent;
-        uint cashBackAmount;
+        uint256 purchaseId;
+        uint256 totalAmountSpent;
+        uint256 cashBackAmount;
         bool approved;
         bool claimed;
-
     }
 
     /* addProduct()
@@ -70,8 +69,8 @@ contract PurchaseReward {
     updateName() (optional)
     toggleDiscount() */
 
-    mapping(uint => Product) public products;
-    mapping(uint => Purchase) public purchases;
+    mapping(uint256 => Product) public products;
+    mapping(uint256 => Purchase) public purchases;
     mapping(address => RewardRequest[]) public rewardRequests;
 
     /*event successfulPurchase(
@@ -81,11 +80,11 @@ contract PurchaseReward {
         uint cashbackEarned
     );*/
 
-    event ProductAdded(string name, uint price, uint productId, bool isOnDiscount);
-    event ProductPurchased(string name, uint productId, uint quantity, bool isOnDiscount);
-    event ProductPriceUpdated(string name, uint productId, uint oldPrice, uint newPrice);
-    event ProductOutOfStock(string name, uint productId);
-    event ProductDiscountUpdated(string name, uint productId, bool isOnDiscount);
+    event ProductAdded(string name, uint256 price, uint256 productId, bool isOnDiscount);
+    event ProductPurchased(string name, uint256 productId, uint256 quantity, bool isOnDiscount);
+    event ProductPriceUpdated(string name, uint256 productId, uint256 oldPrice, uint256 newPrice);
+    event ProductOutOfStock(string name, uint256 productId);
+    event ProductDiscountUpdated(string name, uint256 productId, bool isOnDiscount);
 
     constructor() {
         owner = msg.sender;
@@ -97,13 +96,10 @@ contract PurchaseReward {
     }
 
     // adding functions that allow the owner to manage the products. (addProduct, updatePrice, updateStock, updateDiscount)
-    function addProduct(
-        string memory name,
-        uint price,
-        uint stock,
-        bool isOnDiscount,
-        ProductList category
-    ) public onlyOwner {
+    function addProduct(string memory name, uint256 price, uint256 stock, bool isOnDiscount, ProductList category)
+        public
+        onlyOwner
+    {
         //only the owner can call these functions
         Product memory newProduct; //create a temporary product
         newProduct.name = name; // copy function parameter into the struct
@@ -114,68 +110,43 @@ contract PurchaseReward {
         newProduct.category = category;
 
         products[nextProductId] = newProduct; //permanently save the product in mapping
-        emit ProductAdded(
-            newProduct.name,
-            newProduct.price,
-            newProduct.id,
-            newProduct.isOnDiscount
-        );
+        emit ProductAdded(newProduct.name, newProduct.price, newProduct.id, newProduct.isOnDiscount);
 
         nextProductId++; //increase the next productid by 1
     }
 
-    function updatePrice(
-        uint productId,
-        uint newPrice
-    ) public onlyOwner {
+    function updatePrice(uint256 productId, uint256 newPrice) public onlyOwner {
         Product storage product = products[productId];
-        require (product.id != 0, "product does not exist");
-        uint oldPrice = product.price;
-           product.price = newPrice;
+        require(product.id != 0, "product does not exist");
+        uint256 oldPrice = product.price;
+        product.price = newPrice;
 
-    emit ProductPriceUpdated(
-            product.name,
-            product.id,
-            oldPrice,
-            newPrice);
-}
+        emit ProductPriceUpdated(product.name, product.id, oldPrice, newPrice);
+    }
 
-    function updateStock (
-        uint productId,
-        uint newStock
-    ) public onlyOwner {
+    function updateStock(uint256 productId, uint256 newStock) public onlyOwner {
         Product storage product = products[productId];
-        require (product.id != 0, "product does not exist");
+        require(product.id != 0, "product does not exist");
         product.stock = newStock;
         if (product.stock == 0) {
-        emit ProductOutOfStock(
-            product.name,
-            product.id);
+            emit ProductOutOfStock(product.name, product.id);
         }
-}
-    function updateDiscount (
-        uint productId,
-        bool isOnDiscount
-    ) public onlyOwner {
+    }
+
+    function updateDiscount(uint256 productId, bool isOnDiscount) public onlyOwner {
         Product storage product = products[productId];
-        require (product.id != 0, "product does not exist");
+        require(product.id != 0, "product does not exist");
         product.isOnDiscount = isOnDiscount;
     }
 
-    function buyProduct (
-        uint productId,
-        uint productQuantity
-    ) public {
+    function buyProduct(uint256 productId, uint256 productQuantity) public {
         Product storage product = products[productId];
-        require (product.id != 0, "product does not exist");
-        require (productQuantity > 0, "quantity must be greater than zero");
-        require (product.stock >= productQuantity, "insufficient stock");
+        require(product.id != 0, "product does not exist");
+        require(productQuantity > 0, "quantity must be greater than zero");
+        require(product.stock >= productQuantity, "insufficient stock");
         product.stock -= productQuantity;
         if (product.stock == 0) {
-            emit ProductOutOfStock(
-                product.name,
-                product.id
-            );
+            emit ProductOutOfStock(product.name, product.id);
         }
         Purchase memory newPurchase;
         newPurchase.productId = productId;
@@ -186,15 +157,10 @@ contract PurchaseReward {
         newPurchase.qualifiedForReward = false;
 
         purchases[nextPurchaseId] = newPurchase;
-        emit ProductPurchased(
-            product.name,
-            product.id,
-            productQuantity,
-            product.isOnDiscount
-        );
-        nextPurchaseId ++;
+        emit ProductPurchased(product.name, product.id, productQuantity, product.isOnDiscount);
+        nextPurchaseId++;
     }
-        /*if (product.stock < productQuantity) {
-            revert InsufficientStock(product.stock);
-            }*/
-    }
+    /*if (product.stock < productQuantity) {
+        revert InsufficientStock(product.stock);
+        }*/
+}

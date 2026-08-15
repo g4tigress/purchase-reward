@@ -5,7 +5,6 @@ import {Test} from "forge-std/Test.sol";
 import {PurchaseReward} from "../src/PurchaseReward.sol";
 
 contract PurchaseRewardTest is Test {
-
     PurchaseReward purchaseReward;
 
     function setUp() public {
@@ -21,12 +20,6 @@ contract PurchaseRewardTest is Test {
     }
 
     function testAddProduct() public {
-        purchaseReward.addProduct(
-            "Rice",
-            5000,
-            20,
-            false,
-            PurchaseReward.ProductList.Bags
-        );
+        purchaseReward.addProduct("Rice", 5000, 20, false, PurchaseReward.ProductList.Bags);
     }
 }
