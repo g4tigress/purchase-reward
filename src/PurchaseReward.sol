@@ -2,31 +2,18 @@
 pragma solidity ^0.8.19;
 
 contract PurchaseReward {
-    /*
-    Contract name
-    State variable
-    Enum
-    Struct
-    Mapping
-    Event
-    Constructor
-    Modifier
-    Functions
-    Emit
-    */
+    address public owner;
 
-    address private owner;
-    /*uint public rewardPerPurchase = 10;*/
+    uint256 public fullPriceMinimum = 0.02 ether;
+    uint256 public discountedPriceMinimum = 0.05 ether;
 
-    uint256 public fullPriceMinimum = 3000;
-    uint256 public discountedMinimum = 6000;
-
-    uint256 public fullPriceReward = 10;
-    uint256 public discountedPriceReward = 5;
+    uint256 public fullPriceRewardPercentage = 10;
+    uint256 public discountedPriceRewardPercentage = 5;
 
     uint256 public nextProductId = 1;
     uint256 public nextPurchaseId = 1;
     uint256 public nextRewardId = 1;
+    uint256 public reservedRewardFunds;
 
     enum ProductList {
         Clothes,
@@ -48,43 +35,30 @@ contract PurchaseReward {
         uint256 productId;
         address customer;
         uint256 quantity;
+        uint256 purchaseId;
         uint256 timeOfPurchase;
         uint256 totalAmountSpent;
-        bool qualifiedForReward;
+        bool wasOnDiscount;
     }
 
     struct RewardRequest {
         uint256 rewardId;
-        address customer;
         uint256 purchaseId;
-        uint256 totalAmountSpent;
         uint256 cashBackAmount;
-        bool approved;
         bool claimed;
     }
 
-    /* addProduct()
-    updatePrice()
-    updateStock()
-    updateName() (optional)
-    toggleDiscount() */
-
     mapping(uint256 => Product) public products;
     mapping(uint256 => Purchase) public purchases;
-    mapping(address => RewardRequest[]) public rewardRequests;
-
-    /*event successfulPurchase(
-        address customer,
-        uint producId,
-        uint totalAmountSpent,
-        uint cashbackEarned
-    );*/
+    mapping(uint256 => RewardRequest) public rewardRequests;
+    mapping(uint256 => bool) public cashbackRequested;
 
     event ProductAdded(string name, uint256 price, uint256 productId, bool isOnDiscount);
     event ProductPurchased(string name, uint256 productId, uint256 quantity, bool isOnDiscount);
     event ProductPriceUpdated(string name, uint256 productId, uint256 oldPrice, uint256 newPrice);
     event ProductOutOfStock(string name, uint256 productId);
     event ProductDiscountUpdated(string name, uint256 productId, bool isOnDiscount);
+    event RewardRequested(address customer, uint256 purchaseId, uint256 cashbackAmount);
 
     constructor() {
         owner = msg.sender;
@@ -137,29 +111,98 @@ contract PurchaseReward {
         Product storage product = products[productId];
         require(product.id != 0, "product does not exist");
         product.isOnDiscount = isOnDiscount;
+        emit ProductDiscountUpdated(product.name, product.id, product.isOnDiscount);
     }
 
-    function buyProduct(uint256 productId, uint256 productQuantity) public {
+    function buyProduct(uint256 productId, uint256 productQuantity) public payable {
         Product storage product = products[productId];
+
+        // Validate product and purchase
         require(product.id != 0, "product does not exist");
         require(productQuantity > 0, "quantity must be greater than zero");
         require(product.stock >= productQuantity, "insufficient stock");
+        require(msg.value == product.price * productQuantity, "incorrect amount");
+
+        // Reduce stock
         product.stock -= productQuantity;
+
         if (product.stock == 0) {
             emit ProductOutOfStock(product.name, product.id);
         }
+
+        // Create purchase
         Purchase memory newPurchase;
+        newPurchase.purchaseId = nextPurchaseId;
         newPurchase.productId = productId;
         newPurchase.customer = msg.sender;
         newPurchase.quantity = productQuantity;
         newPurchase.timeOfPurchase = block.timestamp;
-        newPurchase.totalAmountSpent = product.price * productQuantity;
-        newPurchase.qualifiedForReward = false;
+        newPurchase.wasOnDiscount = product.isOnDiscount;
 
+        // Calculate amount spent
+        newPurchase.totalAmountSpent = msg.value;
+
+        // Save purchase
         purchases[nextPurchaseId] = newPurchase;
+
+        // Emit purchase event
         emit ProductPurchased(product.name, product.id, productQuantity, product.isOnDiscount);
+
+        // Increment ID
         nextPurchaseId++;
     }
+
+    function requestCashback(uint256 purchaseId) public {
+        Purchase storage purchase = purchases[purchaseId];
+        require(purchase.purchaseId != 0, "purchase does not exist");
+        require(msg.sender == purchase.customer, "not purchase owner");
+        require(!cashbackRequested[purchaseId], "request already exists");
+        uint256 rewardPercentage;
+        if (purchase.wasOnDiscount) {
+            require(purchase.totalAmountSpent >= discountedPriceMinimum, "not qualified for reward");
+            rewardPercentage = discountedPriceRewardPercentage;
+        } else {
+            require(purchase.totalAmountSpent >= fullPriceMinimum, "not qualified for reward");
+            rewardPercentage = fullPriceRewardPercentage;
+        }
+        uint256 cashBackAmount = purchase.totalAmountSpent * rewardPercentage / 100;
+        require(address(this).balance - reservedRewardFunds >= cashBackAmount, "insufficient funds to reserve reward");
+        RewardRequest memory newRewardRequest;
+        newRewardRequest.rewardId = nextRewardId;
+        newRewardRequest.purchaseId = purchaseId;
+        newRewardRequest.cashBackAmount = cashBackAmount;
+        newRewardRequest.claimed = false;
+        rewardRequests[nextRewardId] = newRewardRequest;
+        reservedRewardFunds += cashBackAmount;
+        cashbackRequested[purchaseId] = true;
+        emit RewardRequested(msg.sender, purchaseId, cashBackAmount);
+        nextRewardId++;
+    }
+
+    function claimCashback(uint256 rewardId) public {
+        RewardRequest storage rewardRequest = rewardRequests[rewardId];
+        require(rewardRequest.rewardId != 0, "Reward request does not exist");
+        Purchase storage purchase = purchases[rewardRequest.purchaseId];
+        require(!rewardRequest.claimed, "reward already claimed");
+        require(msg.sender == purchase.customer, "not reward owner");
+        require(address(this).balance >= rewardRequest.cashBackAmount, "insufficient funds for reward");
+        rewardRequest.claimed = true;
+        reservedRewardFunds -= rewardRequest.cashBackAmount;
+        (bool success,) = payable(msg.sender).call{value: rewardRequest.cashBackAmount}("");
+        require(success, "cashback transfer failed");
+    }
+
+    function fundContract() public payable onlyOwner {
+        require(msg.value > 0, "can't send zero eth");
+    }
+
+    function withdrawFunds(uint256 amount) public onlyOwner {
+        require(amount > 0, "withdraw amount must be greater than zero");
+        require(amount <= address(this).balance - reservedRewardFunds, "withdraw request exceeds available balance");
+        (bool success,) = payable(msg.sender).call{value: amount}("");
+        require(success, "withdrawal failed");
+    }
+
     /*if (product.stock < productQuantity) {
         revert InsufficientStock(product.stock);
         }*/
