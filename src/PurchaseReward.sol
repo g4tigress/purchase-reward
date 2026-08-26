@@ -79,6 +79,7 @@ contract PurchaseReward {
         _;
     }
 
+    /// @notice Adds a new product and its details to the store
     function addProduct(string memory name, uint256 price, uint256 stock, bool isOnDiscount, ProductList category)
         public
         onlyOwner
@@ -101,6 +102,7 @@ contract PurchaseReward {
         nextProductId++; //increase the next productid by 1
     }
 
+    /// @notice Updates the price of an existing product.
     function updatePrice(uint256 productId, uint256 newPrice) public onlyOwner {
         Product storage product = products[productId];
         require(product.id != 0, "product does not exist");
@@ -112,6 +114,7 @@ contract PurchaseReward {
         emit ProductPriceUpdated(product.name, product.id, oldPrice, newPrice);
     }
 
+    /// @notice Increases or adds to the stock of an existing product.
     function restockProduct(uint256 productId, uint256 stockToAdd) public onlyOwner {
         Product storage product = products[productId];
         require(product.id != 0, "product does not exist");
@@ -120,6 +123,7 @@ contract PurchaseReward {
         emit ProductRestocked(product.id, stockToAdd, product.stock);
     }
 
+    /// @notice Changes products discount status.
     function updateDiscount(uint256 productId, bool isOnDiscount) public onlyOwner {
         Product storage product = products[productId];
         require(product.id != 0, "product does not exist");
