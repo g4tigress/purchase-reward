@@ -31,4 +31,16 @@ contract PurchaseRewardTest is Test {
         assertEq(purchaseReward.owner(), address(this));
     }
 
+    function testAddProductIncrementsNextProductId() public {
+        purchaseReward.addProduct(
+            "Bag",
+            0.03 ether,
+            10,
+            false,
+            PurchaseReward.ProductList.Bags
+        );
+
+        assertEq(purchaseReward.nextProductId(), 2);
+    }
+
 }
