@@ -32,15 +32,8 @@ contract PurchaseRewardTest is Test {
     }
 
     function testAddProductIncrementsNextProductId() public {
-        purchaseReward.addProduct(
-            "Bag",
-            0.03 ether,
-            10,
-            false,
-            PurchaseReward.ProductList.Bags
-        );
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
 
         assertEq(purchaseReward.nextProductId(), 2);
     }
-
 }
