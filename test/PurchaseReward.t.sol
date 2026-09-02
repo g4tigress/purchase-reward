@@ -19,7 +19,16 @@ contract PurchaseRewardTest is Test {
         assertEq(purchaseReward.nextPurchaseId(), 1);
     }
 
-    function testAddProduct() public {
-        purchaseReward.addProduct("Rice", 5000, 20, false, PurchaseReward.ProductList.Bags);
+    function testInitialNextRewardId() public view {
+        assertEq(purchaseReward.nextRewardId(), 1);
     }
+
+    function testInitialReservedRewardFunds() public view {
+        assertEq(purchaseReward.reservedRewardFunds(), 0);
+    }
+
+    function testOwnerIsDeployer() public view {
+        assertEq(purchaseReward.owner(), address(this));
+    }
+
 }
