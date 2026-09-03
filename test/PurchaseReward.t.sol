@@ -33,7 +33,25 @@ contract PurchaseRewardTest is Test {
 
     function testAddProductIncrementsNextProductId() public {
         purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
-
         assertEq(purchaseReward.nextProductId(), 2);
     }
+    function testAddProductStoresCorrectProductData() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+    (
+        string memory name,
+        uint256 id,
+        uint256 price,
+        uint256 stock,
+        bool isOnDiscount,
+        PurchaseReward.ProductList category
+    ) = purchaseReward.products(1);
+
+    assertEq(id, 1);
+    assertEq(stock, 10);
+    assertEq(price, 0.03 ether);
+    assertEq(isOnDiscount, false);
+    assertEq(name, "Bag");
+    assertEq(uint256 (category), uint256 (PurchaseReward.ProductList.Bags));
+    }
+
 }
