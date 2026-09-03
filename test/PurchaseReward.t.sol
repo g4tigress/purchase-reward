@@ -35,23 +35,47 @@ contract PurchaseRewardTest is Test {
         purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
         assertEq(purchaseReward.nextProductId(), 2);
     }
+
     function testAddProductStoresCorrectProductData() public {
         purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
-    (
-        string memory name,
-        uint256 id,
-        uint256 price,
-        uint256 stock,
-        bool isOnDiscount,
-        PurchaseReward.ProductList category
-    ) = purchaseReward.products(1);
+        (
+            string memory name,
+            uint256 id,
+            uint256 price,
+            uint256 stock,
+            bool isOnDiscount,
+            PurchaseReward.ProductList category
+        ) = purchaseReward.products(1);
 
-    assertEq(id, 1);
-    assertEq(stock, 10);
-    assertEq(price, 0.03 ether);
-    assertEq(isOnDiscount, false);
-    assertEq(name, "Bag");
-    assertEq(uint256 (category), uint256 (PurchaseReward.ProductList.Bags));
+        assertEq(id, 1);
+        assertEq(stock, 10);
+        assertEq(price, 0.03 ether);
+        assertEq(isOnDiscount, false);
+        assertEq(name, "Bag");
+        assertEq(uint256(category), uint256(PurchaseReward.ProductList.Bags));
     }
 
+    function testAddProductRevertsWhenPriceIsZero() public {
+        vm.expectRevert("product price cannot be set to zero");
+        purchaseReward.addProduct("Bag", 0, 10, false, PurchaseReward.ProductList.Bags);
+    }
+
+    function testAddProductRevertsWhenStockIsZero() public {
+        vm.expectRevert("stock amount cannot be zero");
+        purchaseReward.addProduct("Bag", 0.03 ether, 0, false, PurchaseReward.ProductList.Bags);
+    }
+
+    function testAddProductRevertsWhenNameIsEmpty() public {
+        vm.expectRevert("product name cannot be empty");
+        purchaseReward.addProduct("", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+    }
+
+    function testAddProductRevertsWhenCallerIsNotOwner() public {
+        address nonOwner = address(0x123);
+
+        vm.expectRevert("only the owner can call this function");
+        vm.prank(nonOwner);
+
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+    }
 }
