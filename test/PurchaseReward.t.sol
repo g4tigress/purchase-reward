@@ -78,4 +78,41 @@ contract PurchaseRewardTest is Test {
 
         purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
     }
+
+    function testUpdatePriceChangesProductPrice() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        purchaseReward.updatePrice(1, 0.05 ether);
+        (,, uint256 price,,,) = purchaseReward.products(1);
+
+        assertEq(price, 0.05 ether);
+    }
+
+    function testUpdatePriceRevertsWhenNewPriceIsZero() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        vm.expectRevert("new price cannot be zero");
+        purchaseReward.updatePrice(1, 0);
+    }
+
+    function testUpdatePriceRevertsWhenPriceIsAlreadySet() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+        vm.expectRevert("price already set");
+        purchaseReward.updatePrice(1, 0.03 ether);
+    }
+
+    function testUpdatePriceRevertsWhenProductDoesNotExist() public {
+        vm.expectRevert("product does not exist");
+        purchaseReward.updatePrice(1, 0.05 ether);
+    }
+
+    function testUpdatePriceRevertsWhenCallerIsNotOwner() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+        address nonOwner = address(0x123);
+
+        vm.expectRevert("only the owner can call this function");
+        vm.prank(nonOwner);
+
+        purchaseReward.updatePrice(1, 0.05 ether);
+    }
 }
