@@ -115,4 +115,31 @@ contract PurchaseRewardTest is Test {
 
         purchaseReward.updatePrice(1, 0.05 ether);
     }
+
+    function testRestockProductIncreasesStock() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+        purchaseReward.restockProduct(1, 5);
+        (,,, uint256 stock,,) = purchaseReward.products(1);
+        assertEq(stock, 15);
+    }
+
+    function testRestockProductRevertsWhenStockToAddIsZero() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        vm.expectRevert("stock amount cannot be zero");
+        purchaseReward.restockProduct(1, 0);
+    }
+
+    function testRestockProductRevertsWhenProductDoesNotExist() public {
+        vm.expectRevert("product does not exist");
+        purchaseReward.restockProduct(1, 5);
+    }
+
+    function testRestockProductRevertsWhenCallerIsNotOwner() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+        address nonOwner = address(0x123);
+        vm.expectRevert("only the owner can call this function");
+        vm.prank(nonOwner);
+        purchaseReward.restockProduct(1, 5);
+    }
 }
