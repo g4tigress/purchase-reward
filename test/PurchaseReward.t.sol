@@ -142,4 +142,37 @@ contract PurchaseRewardTest is Test {
         vm.prank(nonOwner);
         purchaseReward.restockProduct(1, 5);
     }
+
+    function testUpdatesDiscountStatus() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        purchaseReward.updateDiscount(1, true);
+
+        (,,,, bool isOnDiscount,) = purchaseReward.products(1);
+
+        assertTrue(isOnDiscount);
+    }
+
+    function testUpdateDiscountRevertsWhenStatusIsAlreadySet() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        vm.expectRevert("discount status already set");
+        purchaseReward.updateDiscount(1, false);
+    }
+
+    function testUpdateDiscountRevertsWhenProductDoesNotExist() public {
+        vm.expectRevert("product does not exist");
+        purchaseReward.updateDiscount(1, true);
+    }
+
+    function testUpdateDiscountRevertsWhenCallerIsNotOwner() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        address nonOwner = address(0x123);
+
+        vm.expectRevert("only the owner can call this function");
+        vm.prank(nonOwner);
+
+        purchaseReward.updateDiscount(1, true);
+    }
 }
