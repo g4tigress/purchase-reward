@@ -299,4 +299,112 @@ contract PurchaseRewardTest is Test {
 
         assertEq(stock, 0);
     }
+
+    function testRequestCashbackCreatesReward() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.03 ether}(1, 1);
+
+        vm.prank(customer);
+        purchaseReward.requestCashback(1);
+
+        (uint256 rewardId, uint256 purchaseId, uint256 cashbackAmount, bool claimed) = purchaseReward.rewardRequests(1);
+
+        assertEq(rewardId, 1);
+        assertEq(purchaseId, 1);
+        assertEq(cashbackAmount, 0.003 ether);
+        assertFalse(claimed);
+
+        assertEq(purchaseReward.reservedRewardFunds(), 0.003 ether);
+        assertTrue(purchaseReward.cashbackRequested(1));
+        assertEq(purchaseReward.nextRewardId(), 2);
+    }
+
+    function testRequestCashbackRevertsWhenAlreadyRequested() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.03 ether}(1, 1);
+
+        vm.prank(customer);
+        purchaseReward.requestCashback(1);
+
+        vm.expectRevert("cashback already requested");
+        vm.prank(customer);
+        purchaseReward.requestCashback(1);
+    }
+
+    function testRequestCashbackRevertsWhenPurchaseIsNotEligible() public {
+        purchaseReward.addProduct("Bag", 0.01 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.01 ether}(1, 1);
+
+        vm.expectRevert("not eligible for cashback");
+        vm.prank(customer);
+        purchaseReward.requestCashback(1);
+    }
+
+    function testRequestCashbackUsesDiscountedRewardPercentage() public {
+        purchaseReward.addProduct("Bag", 0.06 ether, 10, true, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.06 ether}(1, 1);
+
+        vm.prank(customer);
+        purchaseReward.requestCashback(1);
+
+        (,, uint256 cashbackAmount,) = purchaseReward.rewardRequests(1);
+
+        assertEq(cashbackAmount, 0.003 ether);
+    }
+
+    function testRequestCashbackRevertsWhenDiscountedPurchaseIsNotEligible() public {
+        purchaseReward.addProduct("Bag", 0.04 ether, 10, true, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.04 ether}(1, 1);
+
+        vm.expectRevert("not eligible for cashback");
+        vm.prank(customer);
+
+        purchaseReward.requestCashback(1);
+    }
+
+    function testRequestCashbackRevertsWhenPurchaseDoesNotExist() public {
+        vm.expectRevert("purchase does not exist");
+        purchaseReward.requestCashback(1);
+    }
+
+    function testRequestCashbackRevertsWhenFundsCannotBeReserved() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.03 ether}(1, 1);
+
+        vm.deal(address(purchaseReward), 0);
+
+        vm.expectRevert("insufficient funds to reserve reward");
+        vm.prank(customer);
+        purchaseReward.requestCashback(1);
+    }
 }
