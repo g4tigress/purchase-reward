@@ -7,6 +7,8 @@ import {PurchaseReward} from "../src/PurchaseReward.sol";
 contract PurchaseRewardTest is Test {
     PurchaseReward purchaseReward;
 
+    event ProductOutOfStock(string name, uint256 productId);
+
     function setUp() public {
         purchaseReward = new PurchaseReward();
     }
@@ -174,5 +176,127 @@ contract PurchaseRewardTest is Test {
         vm.prank(nonOwner);
 
         purchaseReward.updateDiscount(1, true);
+    }
+
+    function testBuyProductReducesStock() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.06 ether}(1, 2);
+
+        (,,, uint256 stock,,) = purchaseReward.products(1);
+
+        assertEq(stock, 8);
+    }
+
+    function testBuyProductIncrementsNextPurchaseId() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.06 ether}(1, 2);
+        assertEq(purchaseReward.nextPurchaseId(), 2);
+    }
+
+    function testPurchaseWasStoredSuccessfully() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.06 ether}(1, 2);
+        (
+            uint256 productId,
+            address storedCustomer,
+            uint256 quantity,
+            uint256 purchaseId,
+            uint256 timeOfPurchase,
+            uint256 totalAmountSpent,
+            bool wasOnDiscount
+        ) = purchaseReward.purchases(1);
+
+        assertEq(productId, 1);
+        assertEq(storedCustomer, customer);
+        assertEq(quantity, 2);
+        assertEq(purchaseId, 1);
+        assertEq(timeOfPurchase, block.timestamp);
+        assertEq(totalAmountSpent, 0.06 ether);
+        assertFalse(wasOnDiscount);
+    }
+
+    function testBuyProductIncreasesContractBalance() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.06 ether}(1, 2);
+
+        assertEq(address(purchaseReward).balance, 0.06 ether);
+    }
+
+    function testBuyProductRevertsWhenPaymentIsIncorrect() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.prank(customer);
+        vm.expectRevert("incorrect payment amount");
+
+        purchaseReward.buyProduct{value: 0.05 ether}(1, 2);
+    }
+
+    function testBuyProductRevertsWhenQuantityIsZero() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.expectRevert("quantity must be greater than zero");
+        vm.prank(customer);
+
+        purchaseReward.buyProduct{value: 0}(1, 0);
+    }
+
+    function testBuyProductRevertsWhenStockIsInsufficient() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+        vm.expectRevert("insufficient stock");
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.33 ether}(1, 11);
+    }
+
+    function testBuyProductRevertsWhenProductDoesNotExist() public {
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.expectRevert("product does not exist");
+        vm.prank(customer);
+
+        purchaseReward.buyProduct{value: 0.03 ether}(1, 1);
+    }
+
+    function testEventEmitsWhenProductIsOutOfStock() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 2, false, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.expectEmit();
+        emit ProductOutOfStock("Bag", 1);
+
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.06 ether}(1, 2);
+
+        (,,, uint256 stock,,) = purchaseReward.products(1);
+
+        assertEq(stock, 0);
     }
 }
