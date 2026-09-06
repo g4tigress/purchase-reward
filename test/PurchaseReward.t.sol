@@ -407,4 +407,77 @@ contract PurchaseRewardTest is Test {
         vm.prank(customer);
         purchaseReward.requestCashback(1);
     }
+
+    function testClaimCashbackTransfersReward() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.03 ether}(1, 1);
+        vm.prank(customer);
+        purchaseReward.requestCashback(1);
+        uint256 customerBalanceBefore = customer.balance;
+        vm.prank(customer);
+        purchaseReward.claimCashback(1);
+        uint256 customerBalanceAfter = customer.balance;
+        (,,, bool claimed) = purchaseReward.rewardRequests(1);
+        assertEq(customerBalanceAfter, customerBalanceBefore + 0.003 ether);
+        assertTrue(claimed);
+        assertEq(purchaseReward.reservedRewardFunds(), 0);
+    }
+
+    function testClaimCashbackRevertsWhenRewardAlreadyClaimed() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.03 ether}(1, 1);
+        vm.prank(customer);
+        purchaseReward.requestCashback(1);
+        vm.prank(customer);
+        purchaseReward.claimCashback(1);
+        vm.expectRevert("reward already claimed");
+        vm.prank(customer);
+        purchaseReward.claimCashback(1);
+    }
+
+    function testClaimCashbackRevertsWhenCallerIsNotRewardOwner() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.03 ether}(1, 1);
+
+        vm.prank(customer);
+        purchaseReward.requestCashback(1);
+
+        address nonOwner = address(0x123);
+
+        vm.expectRevert("not reward owner");
+        vm.prank(nonOwner);
+
+        purchaseReward.claimCashback(1);
+    }
+
+    function testClaimCashbackRevertsWhenRewardDoesNotExist() public {
+        vm.expectRevert("reward does not exist");
+        purchaseReward.claimCashback(1);
+    }
+
+    function testClaimCashbackRevertsWhenContractHasInsufficientFunds() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.03 ether}(1, 1);
+        vm.prank(customer);
+        purchaseReward.requestCashback(1);
+        vm.deal(address(purchaseReward), 0);
+        vm.expectRevert("insufficient funds for reward");
+        vm.prank(customer);
+        purchaseReward.claimCashback(1);
+    }
 }
