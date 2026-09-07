@@ -8,6 +8,7 @@ contract PurchaseRewardTest is Test {
     PurchaseReward purchaseReward;
 
     event ProductOutOfStock(string name, uint256 productId);
+    receive() external payable {}
 
     function setUp() public {
         purchaseReward = new PurchaseReward();
@@ -502,5 +503,58 @@ contract PurchaseRewardTest is Test {
         vm.prank(nonOwner);
 
         purchaseReward.fundContract{value: 1 ether}();
+    }
+
+    function testWithdrawFundsReducesContractBalance() public {
+        vm.deal(address(this), 1 ether);
+        purchaseReward.fundContract{value: 1 ether}();
+
+        uint256 ownerBalanceBefore = address(this).balance;
+
+        purchaseReward.withdrawFunds(0.4 ether);
+
+        uint256 ownerBalanceAfter = address(this).balance;
+
+        assertEq(address(purchaseReward).balance, 0.6 ether);
+        assertEq(ownerBalanceAfter, ownerBalanceBefore + 0.4 ether);
+    }
+
+    function testWithdrawFundsRevertsWhenAmountIsZero() public {
+        vm.expectRevert("withdraw amount must be greater than zero");
+        purchaseReward.withdrawFunds(0);
+    }
+
+    function testWithdrawFundsRevertsWhenAmountExceedsBalance() public {
+        vm.deal(address(this), 1 ether);
+        purchaseReward.fundContract{value: 1 ether}();
+
+        vm.expectRevert("withdraw amount exceeds available balance");
+        purchaseReward.withdrawFunds(1.5 ether);
+    }
+
+    function testWithdrawFundsRevertsWhenFundsAreReserved() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.03 ether}(1, 1);
+        vm.prank(customer);
+        purchaseReward.requestCashback(1);
+        vm.deal(address(this), 0.97 ether);
+        purchaseReward.fundContract{value: 0.97 ether}();
+        vm.expectRevert("withdraw amount exceeds available balance");
+        purchaseReward.withdrawFunds(1 ether);
+    }
+
+    function testWithdrawalRevertsWhenNotOwner() public {
+        vm.deal(address(this), 1 ether);
+        purchaseReward.fundContract{value: 1 ether}();
+
+        address nonOwner = address(0x123);
+
+        vm.expectRevert("only the owner can call this function");
+        vm.prank(nonOwner);
+
+        purchaseReward.withdrawFunds(0.5 ether);
     }
 }
