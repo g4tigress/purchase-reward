@@ -480,4 +480,27 @@ contract PurchaseRewardTest is Test {
         vm.prank(customer);
         purchaseReward.claimCashback(1);
     }
+
+    function testFundContractIncreasesContractBalance() public {
+        vm.deal(address(this), 1 ether);
+
+        purchaseReward.fundContract{value: 1 ether}();
+
+        assertEq(address(purchaseReward).balance, 1 ether);
+    }
+
+    function testFundContractRevertsWhenFundingAmountIsZero() public {
+        vm.expectRevert("funding amount cannot be zero");
+        purchaseReward.fundContract{value: 0}();
+    }
+
+    function testFundContractRevertsWhenCallerIsNotOwner() public {
+        address nonOwner = address(0x345);
+        vm.deal(nonOwner, 1 ether);
+
+        vm.expectRevert("only the owner can call this function");
+        vm.prank(nonOwner);
+
+        purchaseReward.fundContract{value: 1 ether}();
+    }
 }
