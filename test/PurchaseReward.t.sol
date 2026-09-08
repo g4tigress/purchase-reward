@@ -557,4 +557,128 @@ contract PurchaseRewardTest is Test {
 
         purchaseReward.withdrawFunds(0.5 ether);
     }
+
+    function testGetAvailableProductsReturnsEmptyArrayWhenNoProductsExist() public view {
+        PurchaseReward.Product[] memory availableProducts = purchaseReward.getAvailableProducts();
+
+        assertEq(availableProducts.length, 0);
+    }
+
+    function testGetAvailableProductsReturnsAllProductsInStock() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+        purchaseReward.addProduct("Shoes", 0.06 ether, 5, true, PurchaseReward.ProductList.Shoes);
+        purchaseReward.addProduct("Necklace", 0.04 ether, 9, false, PurchaseReward.ProductList.Necklace);
+        PurchaseReward.Product[] memory availableProducts = purchaseReward.getAvailableProducts();
+        assertEq(availableProducts.length, 3);
+    }
+
+    function testGetAvailableProductsExcludesSoldOutProducts() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        purchaseReward.addProduct("Shoes", 0.06 ether, 5, true, PurchaseReward.ProductList.Shoes);
+
+        purchaseReward.addProduct("Necklace", 0.04 ether, 9, false, PurchaseReward.ProductList.Necklace);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.3 ether}(2, 5);
+
+        PurchaseReward.Product[] memory availableProducts = purchaseReward.getAvailableProducts();
+
+        assertEq(availableProducts.length, 2);
+        assertEq(availableProducts[0].name, "Bag");
+        assertEq(availableProducts[1].name, "Necklace");
+    }
+
+    function testGetAvailableProductsIncludesRestockedProduct() public {
+        purchaseReward.addProduct("Bag", 0.03 ether, 10, false, PurchaseReward.ProductList.Bags);
+
+        purchaseReward.addProduct("Shoes", 0.06 ether, 5, true, PurchaseReward.ProductList.Shoes);
+
+        purchaseReward.addProduct("Necklace", 0.04 ether, 9, false, PurchaseReward.ProductList.Necklace);
+
+        address customer = address(0x456);
+        vm.deal(customer, 1 ether);
+
+        vm.prank(customer);
+        purchaseReward.buyProduct{value: 0.3 ether}(2, 5);
+
+        PurchaseReward.Product[] memory beforeRestock = purchaseReward.getAvailableProducts();
+
+        assertEq(beforeRestock.length, 2);
+
+        purchaseReward.restockProduct(2, 3);
+
+        PurchaseReward.Product[] memory afterRestock = purchaseReward.getAvailableProducts();
+
+        assertEq(afterRestock.length, 3);
+        assertEq(afterRestock[1].name, "Shoes");
+    }
+
+    function testUpdateRewardRulesUpdatesAllRules() public {
+        purchaseReward.updateRewardRules(0.03 ether, 0.06 ether, 15, 8);
+
+        assertEq(purchaseReward.fullPriceMinimum(), 0.03 ether);
+        assertEq(purchaseReward.discountedPriceMinimum(), 0.06 ether);
+        assertEq(purchaseReward.fullPriceRewardPercentage(), 15);
+        assertEq(purchaseReward.discountedPriceRewardPercentage(), 8);
+    }
+
+    function testUpdateRewardRulesRevertsWhenFullPriceMinimumIsZero() public {
+        vm.expectRevert("full price minimum cannot be zero");
+
+        purchaseReward.updateRewardRules(0, 0.06 ether, 15, 8);
+    }
+
+    function testUpdateRewardRulesRevertsWhenDiscountedPriceMinimumIsZero() public {
+        vm.expectRevert("discounted price minimum cannot be zero");
+        purchaseReward.updateRewardRules(0.03 ether, 0, 15, 8);
+    }
+
+    function testUpdateRewardRulesRevertsWhenFullPriceRewardPercentageIsZero() public {
+        vm.expectRevert("reward percentage must be between 1 and 30");
+
+        purchaseReward.updateRewardRules(0.03 ether, 0.06 ether, 0, 8);
+    }
+
+    function testUpdateRewardRulesRevertsWhenFullPriceRewardPercentageExceedsThirty() public {
+        vm.expectRevert("reward percentage must be between 1 and 30");
+
+        purchaseReward.updateRewardRules(0.03 ether, 0.06 ether, 31, 8);
+    }
+
+    function testUpdateRewardRulesRevertsWhenDiscountedRewardPercentageIsZero() public {
+        vm.expectRevert("reward percentage must be between 1 and 30");
+
+        purchaseReward.updateRewardRules(0.03 ether, 0.06 ether, 15, 0);
+    }
+
+    function testUpdateRewardRulesRevertsWhenDiscountedRewardPercentageExceedsThirty() public {
+        vm.expectRevert("reward percentage must be between 1 and 30");
+
+        purchaseReward.updateRewardRules(0.03 ether, 0.06 ether, 15, 31);
+    }
+
+    function testUpdateRewardRulesRevertsWhenRulesAreAlreadySet() public {
+        vm.expectRevert("reward rules already set");
+
+        purchaseReward.updateRewardRules(0.02 ether, 0.05 ether, 10, 5);
+    }
+
+    function testUpdateRewardRulesAllowsSingleRuleChange() public {
+        purchaseReward.updateRewardRules(0.02 ether, 0.05 ether, 15, 5);
+
+        assertEq(purchaseReward.fullPriceRewardPercentage(), 15);
+    }
+
+    function testUpdateRewardRulesRevertsWhenCallerIsNotOwner() public {
+        address nonOwner = address(0x123);
+
+        vm.expectRevert("only the owner can call this function");
+        vm.prank(nonOwner);
+
+        purchaseReward.updateRewardRules(0.03 ether, 0.06 ether, 15, 8);
+    }
 }
