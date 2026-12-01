@@ -128,29 +128,29 @@ Separating the request and claim stages also allows the contract to confirm that
 
 ## Contract Funding and Withdrawals
 
-PurchaseReward maintains ETH inside the contract to support customer cashback rewards.
+PurchaseReward holds ETH to support customer purchases and cashback rewards.
 
-The contract owner can add ETH through `fundContract()` to provide additional funding for rewards. ETH received from product purchases also remains in the contract and contributes to its balance.
+The contract owner can add ETH through `fundContract()` to provide additional liquidity for cashback payments. ETH received from product purchases also remains in the contract and contributes to its overall balance.
 
 ### Reserved Reward Funds
 
-When an eligible customer requests cashback, the calculated reward is added to `reservedRewardFunds`.
+When an eligible customer requests cashback, the contract calculates the reward amount and adds it to `reservedRewardFunds`.
 
-Although this ETH remains physically inside the contract until the customer claims it, it is treated as committed to that customer and is no longer considered available for owner withdrawal.
+The reserved ETH remains in the contract's balance, but it is treated as funds already committed to an existing customer reward. Consequently, it cannot be withdrawn by the contract owner while the reward remains unclaimed.
 
-This protects the customer experience by reducing the risk of a reward being created successfully but becoming unavailable when the customer wants to claim it because the owner later withdrew the funds needed to pay it.
+This mechanism protects customers from a situation where a cashback request has been successfully created, but the funds needed to pay that reward are subsequently withdrawn by the owner.
 
 ### Owner Withdrawals
 
-The owner can withdraw funds that are not currently reserved for customer rewards.
+The contract owner can withdraw only the ETH that is not reserved for outstanding customer rewards.
 
-The available amount is effectively:
+The amount available for withdrawal is calculated as:
 
-`contract balance - reserved reward funds`
+`available funds = contract balance - reservedRewardFunds`
 
-If a withdrawal would use ETH that has already been reserved for an unclaimed cashback reward, the transaction reverts.
+If a withdrawal exceeds the available amount, the transaction reverts, protecting funds committed to existing cashback rewards.
 
-When a customer successfully claims a reward, its cashback amount is removed from `reservedRewardFunds` and transferred to the customer's wallet.
+When a customer successfully claims a reward, the corresponding amount is deducted from `reservedRewardFunds` and transferred to the customer's wallet. This releases the reservation because the reward has now been paid.
 
 ## Access Control
 
